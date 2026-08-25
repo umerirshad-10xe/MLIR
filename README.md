@@ -118,11 +118,11 @@ llvm-lit -v build/tests/math_to_funcs_ctlz.mlir
 | 0 | Build skeleton and test setup | [docs/assignment0.md](docs/assignment0.md) | done |
 | 1 | Running and testing a lowering | [docs/assignment1.md](docs/assignment1.md) | done |
 | 2 | Writing our first pass | [docs/assignment2.md](docs/assignment2.md) | done |
-| 3 | TableGen for passes | | next |
-| 4 | Defining a new dialect | | |
+| 3 | TableGen for passes | [docs/assignment3.md](docs/assignment3.md) | done |
+| 4 | Defining a new dialect | | next |
 | 5 | Traits, folders, verifiers, canonicalization | | |
 | 6 | Lowering through our own dialect | | |
 
-Assignment 2 is plain C++, written in four small steps. TableGen, MLIR's code
-generator, arrives in assignment 3 as a refactor of code you already
-understand, and becomes unavoidable in assignment 4 where dialects require it.
+Assignment 2 is plain C++. TableGen, MLIR's code generator, arrives in
+assignment 3 as a refactor of code you already understand, and becomes
+unavoidable in assignment 4 where dialects require it.

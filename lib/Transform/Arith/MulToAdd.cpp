@@ -7,6 +7,10 @@
 namespace mlir {
 namespace tutorial {
 
+// The base class our pass inherits from, generated from Passes.td.
+#define GEN_PASS_DEF_MULTOADD
+#include "lib/Transform/Arith/Passes.h.inc"
+
 using arith::AddIOp;
 using arith::ConstantOp;
 using arith::MulIOp;
@@ -46,14 +50,15 @@ struct PowerOfTwoExpand : public OpRewritePattern<MulIOp> {
         if (!isPowerOfTwo)
             return failure();
 
-        // Build the replacement. rewriter.create inserts new operations just
-        // before the one we are replacing.
-        ConstantOp half = rewriter.create<ConstantOp>(
-            rhsDefiningOp.getLoc(),
+        // Build the replacement. Op::create(rewriter, ...) inserts the new
+        // operation just before the one we are replacing. (Older MLIR spelled
+        // this rewriter.create<Op>(...), which is now deprecated.)
+        ConstantOp half = ConstantOp::create(
+            rewriter, rhsDefiningOp.getLoc(),
             rewriter.getIntegerAttr(rhs.getType(), value / 2));
-        MulIOp halfProduct = rewriter.create<MulIOp>(op.getLoc(), lhs, half);
+        MulIOp halfProduct = MulIOp::create(rewriter, op.getLoc(), lhs, half);
         AddIOp sum =
-            rewriter.create<AddIOp>(op.getLoc(), halfProduct, halfProduct);
+            AddIOp::create(rewriter, op.getLoc(), halfProduct, halfProduct);
 
         // Point everything that used the multiplication at the sum instead,
         // and delete the multiplication.
@@ -91,28 +96,32 @@ struct PeelFromMul : public OpRewritePattern<MulIOp> {
 
         // Because PowerOfTwoExpand has the higher benefit and was already
         // tried, we know `value` is not a power of two when we get here.
-        ConstantOp lessOne = rewriter.create<ConstantOp>(
-            rhsDefiningOp.getLoc(),
+        ConstantOp lessOne = ConstantOp::create(
+            rewriter, rhsDefiningOp.getLoc(),
             rewriter.getIntegerAttr(rhs.getType(), value - 1));
         MulIOp smallerProduct =
-            rewriter.create<MulIOp>(op.getLoc(), lhs, lessOne);
-        AddIOp sum =
-            rewriter.create<AddIOp>(op.getLoc(), smallerProduct, lhs);
+            MulIOp::create(rewriter, op.getLoc(), lhs, lessOne);
+        AddIOp sum = AddIOp::create(rewriter, op.getLoc(), smallerProduct, lhs);
 
         rewriter.replaceOp(op, sum);
         return success();
     }
 };
 
-void MulToAddPass::runOnOperation() {
-    RewritePatternSet patterns(&getContext());
-    patterns.add<PowerOfTwoExpand>(&getContext());
-    patterns.add<PeelFromMul>(&getContext());
+// The class name comes from "def MulToAdd" in Passes.td.
+struct MulToAdd : impl::MulToAddBase<MulToAdd> {
+    using MulToAddBase::MulToAddBase;
 
-    // The greedy driver keeps applying both rules until nothing changes.
-    // Left-over constants that nothing uses are cleaned up automatically.
-    (void)applyPatternsGreedily(getOperation(), std::move(patterns));
-}
+    void runOnOperation() override {
+        RewritePatternSet patterns(&getContext());
+        patterns.add<PowerOfTwoExpand>(&getContext());
+        patterns.add<PeelFromMul>(&getContext());
+
+        // The greedy driver keeps applying both rules until nothing changes.
+        // Left-over constants that nothing uses are cleaned up automatically.
+        (void)applyPatternsGreedily(getOperation(), std::move(patterns));
+    }
+};
 
 } // namespace tutorial
 } // namespace mlir

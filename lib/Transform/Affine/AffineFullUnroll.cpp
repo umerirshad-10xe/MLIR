@@ -8,28 +8,46 @@
 namespace mlir {
 namespace tutorial {
 
+// The second section of the generated file: the base classes our passes
+// inherit from, holding all the boilerplate we used to write by hand.
+//
+// Unlike GEN_PASS_DECL in the header, there is no bare "GEN_PASS_DEF" that
+// covers everything — each pass must be named. One #include is still enough:
+// the file is pasted once and both sections are switched on.
+#define GEN_PASS_DEF_AFFINEFULLUNROLL
+#define GEN_PASS_DEF_AFFINEFULLUNROLLPATTERNREWRITE
+#include "lib/Transform/Affine/Passes.h.inc"
+
 // Short names for the two things we need from the affine dialect.
 using mlir::affine::AffineForOp;
 using mlir::affine::loopUnrollFull;
 
-void AffineFullUnrollPass::runOnOperation() {
-    // getOperation() gives us the function this pass was handed.
-    //
-    // walk() visits every operation nested inside it. The lambda's parameter
-    // type is the filter: because it takes an AffineForOp, walk() calls it
-    // only for affine.for operations and skips everything else.
-    getOperation().walk([&](AffineForOp op) {
-        // loopUnrollFull is a utility MLIR already provides. It does the
-        // actual work; our pass only has to find the loops and call it.
+// The class name comes from "def AffineFullUnroll" in Passes.td: TableGen
+// generated impl::AffineFullUnrollBase for us to inherit from.
+struct AffineFullUnroll : impl::AffineFullUnrollBase<AffineFullUnroll> {
+    // Reuse the generated constructors as our own.
+    using AffineFullUnrollBase::AffineFullUnrollBase;
+
+    // The only method we still have to write.
+    void runOnOperation() override {
+        // getOperation() gives us the function this pass was handed.
         //
-        // MLIR does not use C++ exceptions. Functions return a LogicalResult
-        // that you test with failed().
-        if (failed(loopUnrollFull(op))) {
-            op.emitError("unrolling failed");
-            signalPassFailure();
-        }
-    });
-}
+        // walk() visits every operation nested inside it. The lambda's
+        // parameter type is the filter: because it takes an AffineForOp,
+        // walk() calls it only for affine.for operations.
+        getOperation().walk([&](AffineForOp op) {
+            // loopUnrollFull is a utility MLIR already provides. It does the
+            // actual work; our pass only has to find the loops and call it.
+            //
+            // MLIR does not use C++ exceptions. Functions return a
+            // LogicalResult that you test with failed().
+            if (failed(loopUnrollFull(op))) {
+                op.emitError("unrolling failed");
+                signalPassFailure();
+            }
+        });
+    }
+};
 
 // ---------------------------------------------------------------------------
 // The same transformation as a rewrite pattern.
@@ -54,18 +72,24 @@ struct AffineFullUnrollPattern : public OpRewritePattern<AffineForOp> {
     }
 };
 
-void AffineFullUnrollPassAsPatternRewrite::runOnOperation() {
-    // Collect the rules we want applied. Here there is only one.
-    RewritePatternSet patterns(&getContext());
-    patterns.add<AffineFullUnrollPattern>(&getContext());
+struct AffineFullUnrollPatternRewrite
+    : impl::AffineFullUnrollPatternRewriteBase<AffineFullUnrollPatternRewrite> {
+    using AffineFullUnrollPatternRewriteBase::
+        AffineFullUnrollPatternRewriteBase;
 
-    // The greedy driver applies every pattern to every operation, over and
-    // over, until a full sweep changes nothing. That fixpoint loop is why
-    // nested loops are handled without us writing any traversal code.
-    //
-    // (void) discards the result: if no pattern applied, that is not an error.
-    (void)applyPatternsGreedily(getOperation(), std::move(patterns));
-}
+    void runOnOperation() override {
+        // Collect the rules we want applied. Here there is only one.
+        RewritePatternSet patterns(&getContext());
+        patterns.add<AffineFullUnrollPattern>(&getContext());
+
+        // The greedy driver applies every pattern to every operation, over and
+        // over, until a full sweep changes nothing. That fixpoint loop is why
+        // nested loops are handled without us writing any traversal code.
+        //
+        // (void) discards the result: no pattern applying is not an error.
+        (void)applyPatternsGreedily(getOperation(), std::move(patterns));
+    }
+};
 
 } // namespace tutorial
 } // namespace mlir

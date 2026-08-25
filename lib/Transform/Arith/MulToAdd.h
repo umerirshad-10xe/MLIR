@@ -7,23 +7,10 @@
 namespace mlir {
 namespace tutorial {
 
-// Rewrites multiplication by a constant into repeated addition:
-//
-//     y = x * 8   becomes   a = x + x;  b = a + a;  y = b + b
-//
-// Some processors have no multiply instruction, or a very slow one, so a
-// compiler may prefer a few additions instead.
-class MulToAddPass
-    : public PassWrapper<MulToAddPass, OperationPass<mlir::func::FuncOp>> {
-  public:
-    StringRef getArgument() const final { return "mul-to-add"; }
-
-    StringRef getDescription() const final {
-        return "Rewrite multiplication by a constant into repeated addition";
-    }
-
-    void runOnOperation() override;
-};
+// Declares createMulToAdd(). The flag name, help text and base class all come
+// from "def MulToAdd" in Passes.td.
+#define GEN_PASS_DECL
+#include "lib/Transform/Arith/Passes.h.inc"
 
 } // namespace tutorial
 } // namespace mlir

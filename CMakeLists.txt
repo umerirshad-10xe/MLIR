@@ -18,11 +18,13 @@ message(STATUS "Using MLIRConfig.cmake in: ${MLIR_DIR}")
 list(APPEND CMAKE_MODULE_PATH "${MLIR_CMAKE_DIR}")
 include(AddLLVM)
 include(AddMLIR)
+include(TableGen)   # mlir_tablegen(), for generating pass boilerplate
 
 # Where the compiler looks for #include files.
 include_directories(${LLVM_INCLUDE_DIRS})   # for #include "llvm/..."
 include_directories(${MLIR_INCLUDE_DIRS})   # for #include "mlir/..."
 include_directories(${PROJECT_SOURCE_DIR})  # for #include "lib/..."
+include_directories(${PROJECT_BINARY_DIR})  # for #include ".../Passes.h.inc"
 
 # Order matters: lib/ defines the pass libraries, and tools/ links against them.
 add_subdirectory(lib)
