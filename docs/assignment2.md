@@ -15,8 +15,8 @@ until the current one makes sense.
 |------|-----------------|----------|--------|
 | 2.1 | A pass that walks the IR by hand | `--affine-full-unroll` | **done** |
 | 2.2 | The same job written as a rewrite pattern | `--affine-full-unroll-rewrite` | **done** |
-| 2.3 | A real transformation: `x * 8` → repeated addition | `--mul-to-add` | not started |
-| 2.4 | Two patterns cooperating, and pattern *benefit* | (same flag) | not started |
+| 2.3 | A real transformation: `x * 8` → repeated addition | `--mul-to-add` | **done** |
+| 2.4 | Two patterns cooperating, and pattern *benefit* | (same flag) | **done** |
 
 Steps 2.1 and 2.2 do the same job by two different techniques, and comparing
 their output is the point of doing both. Steps 2.3 and 2.4 then use the better
@@ -520,8 +520,345 @@ nm -C --defined-only libMLIRTransformUtils.a | grep applyPatternsGreedily
 
 # Step 2.3 — Multiplication to addition
 
-Not started.
+**Goal:** rewrite multiplication by a constant into repeated addition.
+
+```
+y = x * 8      becomes      a = x + x
+                            b = a + a
+                            y = b + b
+```
+
+Some processors have no multiply instruction, or a very slow one, so a compiler
+may prefer a few additions instead.
+
+New flag: `--mul-to-add`.
+
+## Is this a built-in pass?
+
+**No.** MLIR ships nothing that does this, and `--canonicalize` leaves the
+multiplication completely alone:
+
+```bash
+$ mlir-opt input.mlir --canonicalize
+func.func @power_of_two(%arg0: i32) -> i32 {
+  %c8_i32 = arith.constant 8 : i32
+  %0 = arith.muli %arg0, %c8_i32 : i32     <- unchanged
+  return %0 : i32
+}
+```
+
+That is the right call on MLIR's part. Whether additions beat a multiply
+depends entirely on the target processor, so it belongs in a backend, not in a
+general-purpose cleanup pass. Which makes it a good exercise: a real
+optimisation, small enough to write in one file.
+
+## What abstraction level?
+
+The **`arith` dialect** — `arith.muli`, `arith.addi`, `arith.constant`. That is
+the level where integer arithmetic is still recognisable as arithmetic:
+
+| Level | Looks like | Can we match `x * 8` here? |
+|-------|-----------|----------------------------|
+| `math` | `math.ctlz`, `math.powf` | no, no plain multiply |
+| **`arith`** | **`arith.muli %x, %c8`** | **yes — this is our level** |
+| `llvm` | `llvm.mul` | too late, we would be duplicating LLVM's own work |
+
+The pass is anchored on `func::FuncOp`, the same as steps 2.1 and 2.2.
+
+## Files
+
+| File | What it contains |
+|------|------------------|
+| `lib/Transform/Arith/MulToAdd.h` | The pass class |
+| `lib/Transform/Arith/MulToAdd.cpp` | Both rewrite rules and the pass body |
+| `lib/Transform/Arith/CMakeLists.txt` | Builds them into a library |
+| `lib/Transform/CMakeLists.txt` | Adds the `Arith` subdirectory |
+| `tools/tutorial-opt.cpp` | Registers the pass |
+| `tools/CMakeLists.txt` | Links the library |
+| `tests/mul_to_add.mlir` | The test |
+
+## Rule 1 — PowerOfTwoExpand
+
+When the constant is a power of two, split the multiplication in half:
+
+```
+x * 8   ->   (x * 4) + (x * 4)
+```
+
+```cpp
+struct PowerOfTwoExpand : public OpRewritePattern<MulIOp> {
+    PowerOfTwoExpand(MLIRContext *context)
+        : OpRewritePattern<MulIOp>(context, /*benefit=*/2) {}
+
+    LogicalResult matchAndRewrite(MulIOp op,
+                                  PatternRewriter &rewriter) const override {
+        Value lhs = op.getOperand(0);
+        Value rhs = op.getOperand(1);
+
+        auto rhsDefiningOp = rhs.getDefiningOp<arith::ConstantIntOp>();
+        if (!rhsDefiningOp)
+            return failure();
+
+        int64_t value = rhsDefiningOp.value();
+
+        bool isPowerOfTwo = value >= 2 && (value & (value - 1)) == 0;
+        if (!isPowerOfTwo)
+            return failure();
+
+        ConstantOp half = rewriter.create<ConstantOp>(
+            rhsDefiningOp.getLoc(),
+            rewriter.getIntegerAttr(rhs.getType(), value / 2));
+        MulIOp halfProduct = rewriter.create<MulIOp>(op.getLoc(), lhs, half);
+        AddIOp sum =
+            rewriter.create<AddIOp>(op.getLoc(), halfProduct, halfProduct);
+
+        rewriter.replaceOp(op, sum);
+        return success();
+    }
+};
+```
+
+Line by line:
+
+- **`op.getOperand(0)` / `getOperand(1)`** — the two things being multiplied.
+
+- **`rhs.getDefiningOp<arith::ConstantIntOp>()`** — *which operation produced
+  this value?* Returns null if the value is a function argument or comes from
+  some other kind of operation. This is how you ask "is this a constant?" in
+  MLIR. Returning `failure()` when it is null means "this rule does not apply
+  here" — not an error.
+
+- **Why only check the right side?** MLIR's own canonicalization already moves
+  constants to the right of commutative operations, so `8 * x` has become
+  `x * 8` before we ever see it. One less case to handle.
+
+- **`(value & (value - 1)) == 0`** — the standard power-of-two test. A power of
+  two has exactly one bit set, and subtracting 1 flips that bit and sets every
+  bit below it, so the AND is zero.
+
+- **`value >= 2`** — a guard the tutorial does not have. Without it, `x * 1`
+  would expand to `(x * 0) + (x * 0)`, and `x * 0` would expand forever. See
+  "Termination" below.
+
+- **`rewriter.create<...>`** — build new operations. They are inserted just
+  before the one being replaced. Never use plain constructors inside a pattern;
+  the rewriter must know what you did.
+
+- **`rewriter.replaceOp(op, sum)`** — point everything that used the
+  multiplication at the sum instead, and delete the multiplication.
+
+Notice what is **not** here: no loop, no recursion, no cleanup of the old
+constant. Applying the rule repeatedly is the engine's job, and the leftover
+`arith.constant 8` that nothing uses any more is removed automatically.
+
+## Termination: why halving stops
+
+Follow `x * 8`:
+
+```
+x * 8  ->  (x*4) + (x*4)
+x * 4  ->  (x*2) + (x*2)
+x * 2  ->  (x*1) + (x*1)
+x * 1  ->  x                 <- folded away by MLIR, not by us
+```
+
+The last step is the important one. `arith.muli` knows that multiplying by 1 is
+the identity, and the greedy driver folds it. Once no `arith.muli` remains, no
+pattern matches and the driver stops.
+
+The `value >= 2` guard makes this safe rather than lucky. Without it, whether
+the pass terminates would depend on the driver folding `x * 1` *before* our
+pattern got a chance to expand it into `x * 0 + x * 0`. Relying on that
+ordering is exactly the kind of thing that works today and hangs after an LLVM
+upgrade.
 
 # Step 2.4 — Two patterns, and pattern benefit
 
-Not started.
+`x * 9` is not a power of two, so rule 1 does not apply and the multiplication
+survives untouched. A second rule fixes that.
+
+## Rule 2 — PeelFromMul
+
+Peel one copy off, so the remainder has a chance of being a power of two:
+
+```
+x * 9   ->   (x * 8) + x
+```
+
+```cpp
+struct PeelFromMul : public OpRewritePattern<MulIOp> {
+    PeelFromMul(MLIRContext *context)
+        : OpRewritePattern<MulIOp>(context, /*benefit=*/1) {}
+
+    LogicalResult matchAndRewrite(MulIOp op,
+                                  PatternRewriter &rewriter) const override {
+        Value lhs = op.getOperand(0);
+        Value rhs = op.getOperand(1);
+
+        auto rhsDefiningOp = rhs.getDefiningOp<arith::ConstantIntOp>();
+        if (!rhsDefiningOp)
+            return failure();
+
+        int64_t value = rhsDefiningOp.value();
+        if (value < 2)
+            return failure();
+
+        ConstantOp lessOne = rewriter.create<ConstantOp>(
+            rhsDefiningOp.getLoc(),
+            rewriter.getIntegerAttr(rhs.getType(), value - 1));
+        MulIOp smallerProduct =
+            rewriter.create<MulIOp>(op.getLoc(), lhs, lessOne);
+        AddIOp sum = rewriter.create<AddIOp>(op.getLoc(), smallerProduct, lhs);
+
+        rewriter.replaceOp(op, sum);
+        return success();
+    }
+};
+```
+
+Note there is **no power-of-two check** in this rule. It does not need one —
+see below.
+
+## What benefit actually does
+
+Both rules match the same operation, `arith.muli`. When two patterns can apply,
+the engine tries the one with the **higher benefit first**.
+
+```cpp
+PowerOfTwoExpand : benefit = 2      <- tried first
+PeelFromMul      : benefit = 1      <- fallback
+```
+
+This buys two things:
+
+**1. Better output.** Halving is exponential progress; peeling is linear.
+
+**2. An invariant that removes a check.** By the time `PeelFromMul` runs, we
+know `PowerOfTwoExpand` was already tried and declined, so the constant cannot
+be a power of two. `PeelFromMul` never has to test for it.
+
+That is not a small stylistic point. Try swapping the two numbers, rebuild, and
+run `x * 8`:
+
+| Benefits | Result for `x * 8` |
+|----------|--------------------|
+| PowerOfTwoExpand 2, PeelFromMul 1 | **3 additions** |
+| PowerOfTwoExpand 1, PeelFromMul 2 | **7 additions** |
+
+With peeling preferred, `x*8` becomes `x*7 + x`, then `x*6 + x + x`, and so on
+all the way down — seven additions instead of three, for the same input.
+
+## How the two rules cooperate
+
+`x * 9`, step by step:
+
+```
+x * 9    rule 1 declines (9 is not a power of two)
+         rule 2 applies:  (x*8) + x
+x * 8    rule 1 applies:  (x*4) + (x*4)
+x * 4    rule 1 applies:  (x*2) + (x*2)
+x * 2    rule 1 applies:  (x*1) + (x*1)
+x * 1    folded away to x
+```
+
+Result: four additions. Neither rule knows the other exists. They only
+cooperate because the engine keeps applying whatever matches until nothing
+does. **That is the real argument for patterns over the manual walk of step
+2.1** — adding a new rule means adding a `patterns.add<...>` line, not
+rewriting a traversal.
+
+```cpp
+void MulToAddPass::runOnOperation() {
+    RewritePatternSet patterns(&getContext());
+    patterns.add<PowerOfTwoExpand>(&getContext());
+    patterns.add<PeelFromMul>(&getContext());
+
+    (void)applyPatternsGreedily(getOperation(), std::move(patterns));
+}
+```
+
+## Running it
+
+```bash
+cmake --build build
+./build/tools/tutorial-opt tests/mul_to_add.mlir --mul-to-add
+```
+
+Verified behaviour across the interesting inputs:
+
+| Input | Output | Why |
+|-------|--------|-----|
+| `x * 8` | 3 additions | halved three times |
+| `x * 9` | 4 additions | peel once, then halve |
+| `x * 7` | 5 additions | peel to 6, 5, 4, then halve |
+| `x * 1` | `return x` | folded, no operations at all |
+| `x * 0` | `return 0` | folded to a constant |
+| `x * y` | unchanged | no constant, so no rule applies |
+
+## The test
+
+`tests/mul_to_add.mlir` checks all three interesting shapes. The
+power-of-two case:
+
+```mlir
+// CHECK-LABEL: func.func @power_of_two(
+// CHECK-SAME:    %[[ARG:.*]]: i32
+// CHECK-SAME:  ) -> i32 {
+// CHECK-NOT:     arith.muli
+// CHECK:         %[[SUM_0:.*]] = arith.addi %[[ARG]], %[[ARG]]
+// CHECK:         %[[SUM_1:.*]] = arith.addi %[[SUM_0]], %[[SUM_0]]
+// CHECK:         %[[SUM_2:.*]] = arith.addi %[[SUM_1]], %[[SUM_1]]
+// CHECK:         return %[[SUM_2]] : i32
+func.func @power_of_two(%arg: i32) -> i32 {
+  %0 = arith.constant 8 : i32
+  %1 = arith.muli %arg, %0 : i32
+  func.return %1 : i32
+}
+```
+
+The captures are doing real work here. `%[[SUM_0]]` is defined on one line and
+required on the next, so the test asserts the additions are **chained** — each
+one consuming the previous result. A test that only counted `arith.addi` lines
+would pass even if the pass wired them up wrongly.
+
+`CHECK-NOT: arith.muli` asserts every multiplication is gone.
+
+The third case, `@two_variables`, checks the pass leaves things alone when
+there is no constant — just as important as checking it fires.
+
+```bash
+llvm-lit -v build/tests/mul_to_add.mlir
+```
+
+## Dependencies
+
+```
+MulToAdd ──links──> MLIRArithDialect   arith.muli, arith.addi, arith.constant
+                    MLIRFuncDialect    func.func
+                    MLIRPass           PassWrapper
+                    MLIRTransformUtils applyPatternsGreedily()
+```
+
+Same shape as `AffineFullUnroll`, with the arith dialect swapped in for affine.
+
+## Check yourself
+
+- Why does `PeelFromMul` not need a power-of-two check?
+- What stops `PowerOfTwoExpand` from halving forever?
+- Nothing in our code deletes the original `arith.constant 8`. Why does it not
+  appear in the output?
+- Rule 2 turns `x * 9` into `(x * 8) + x`, creating a *new* multiplication.
+  Why is that not an infinite loop?
+
+## Assignment 2 complete
+
+All four steps done. What you have now:
+
+| Flag | Technique |
+|------|-----------|
+| `--affine-full-unroll` | manual walk |
+| `--affine-full-unroll-rewrite` | one rewrite pattern |
+| `--mul-to-add` | two rewrite patterns with benefit ordering |
+
+Next up is TableGen, which removes the boilerplate from the pass classes you
+have been writing by hand.

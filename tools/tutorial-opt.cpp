@@ -5,6 +5,7 @@
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 
 #include "lib/Transform/Affine/AffineFullUnroll.h"
+#include "lib/Transform/Arith/MulToAdd.h"
 
 int main(int argc, char **argv) {
     // A registry is the list of dialects this tool knows how to parse.
@@ -20,6 +21,7 @@ int main(int argc, char **argv) {
     // Our own passes. Each one adds its own command-line flag.
     mlir::PassRegistration<mlir::tutorial::AffineFullUnrollPass>();
     mlir::PassRegistration<mlir::tutorial::AffineFullUnrollPassAsPatternRewrite>();
+    mlir::PassRegistration<mlir::tutorial::MulToAddPass>();
 
     // MlirOptMain does the rest: parse the command line, read the input file,
     // run the requested passes, and print the result.
