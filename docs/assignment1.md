@@ -67,7 +67,7 @@ both would fail.
 Stops after one pass and inspects the output. Run it by hand:
 
 ```bash
-$LLVM_BUILD_DIR/bin/mlir-opt tests/math_to_funcs_ctlz.mlir \
+mlir-opt tests/math_to_funcs_ctlz.mlir \
   --pass-pipeline="builtin.module(convert-math-to-funcs{convert-ctlz})"
 ```
 
@@ -154,9 +154,9 @@ per function; the rest run once on the whole module.
 ## JIT running it yourself
 
 ```bash
-$LLVM_BUILD_DIR/bin/mlir-opt tests/math_to_funcs_ctlz.mlir \
+mlir-opt tests/math_to_funcs_ctlz.mlir \
   --pass-pipeline="builtin.module(convert-math-to-funcs{convert-ctlz},func.func(convert-scf-to-cf,convert-arith-to-llvm),convert-func-to-llvm,convert-cf-to-llvm,reconcile-unrealized-casts)" \
-| $LLVM_BUILD_DIR/bin/mlir-runner -e test_7i32_to_29 -entry-point-result=i32
+| mlir-runner -e test_7i32_to_29 -entry-point-result=i32
 ```
 
 Prints `29`.
@@ -194,9 +194,9 @@ instead asserts the thing that really matters: that the value defined by
 To see exactly which input line each check matched:
 
 ```bash
-$LLVM_BUILD_DIR/bin/mlir-opt tests/math_to_funcs_ctlz.mlir \
+mlir-opt tests/math_to_funcs_ctlz.mlir \
   --pass-pipeline="builtin.module(convert-math-to-funcs{convert-ctlz})" \
-| $LLVM_BUILD_DIR/bin/FileCheck tests/math_to_funcs_ctlz.mlir \
+| FileCheck tests/math_to_funcs_ctlz.mlir \
   --check-prefix=CHECK_IR -vv --dump-input=always
 ```
 
@@ -206,10 +206,10 @@ $LLVM_BUILD_DIR/bin/mlir-opt tests/math_to_funcs_ctlz.mlir \
 cmake --build build --target check-mlir            # all tests
 
 # all tests, verbose
-$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests
+llvm-lit -v build/tests
 
 # this test only
-$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests/math_to_funcs_ctlz.mlir
+llvm-lit -v build/tests/math_to_funcs_ctlz.mlir
 ```
 
 ## Dependencies

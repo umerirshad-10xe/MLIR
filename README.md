@@ -15,31 +15,37 @@ Each assignment is written up separately in [`docs/`](docs/).
 
 A built copy of LLVM with MLIR enabled.
 
-**Set this once per shell.** Every command in this repository's documentation
-refers to your LLVM build through it, so nobody has to guess where yours lives:
+## One-time setup
+
+Point these at *your* LLVM build. Nothing else in this repository or its
+documentation mentions a specific path, so this is the only line anyone has to
+change.
 
 ```bash
 export LLVM_BUILD_DIR=/path/to/your/llvm-project/build
+export PATH="$LLVM_BUILD_DIR/bin:$PATH"
 ```
 
-Check that it points somewhere real:
+Check that it worked:
 
 ```bash
-ls $LLVM_BUILD_DIR/bin/mlir-opt
+which mlir-opt llvm-lit     # should print paths under your LLVM build
 ls $LLVM_BUILD_DIR/lib/cmake/mlir
 ```
 
-### How paths are written in these docs
+To avoid retyping it, put those two lines in your `~/.bashrc`, or in a file you
+`source` before working on this repo.
+
+### How commands are written from here on
 
 | Kind of program | Written as | Example |
 |-----------------|-----------|---------|
 | Built by this project | path relative to the repository root | `./build/tools/tutorial-opt` |
-| Comes from LLVM | `$LLVM_BUILD_DIR/bin/...` | `$LLVM_BUILD_DIR/bin/llvm-lit` |
+| Comes from LLVM | bare name, found via `PATH` | `llvm-lit`, `mlir-opt`, `FileCheck` |
 
-Inside a test's `// RUN:` lines, tools are written as bare names
-(`tutorial-opt`, `mlir-opt`, `FileCheck`). The test runner resolves those
-itself — see `tests/lit.cfg.py` — so tests never contain a machine-specific
-path.
+This is the same way tools are written inside a test's `// RUN:` lines, so
+there is one convention to learn rather than two. `$LLVM_BUILD_DIR` itself
+appears only where a *directory* is meant, never a program.
 
 ## Building
 
@@ -99,10 +105,10 @@ describing how to run it.
 cmake --build build --target check-mlir
 
 # everything, with per-test output
-$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests
+llvm-lit -v build/tests
 
 # one test
-$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests/ctlz_runtime.mlir
+llvm-lit -v build/tests/math_to_funcs_ctlz.mlir
 ```
 
 ## Assignments

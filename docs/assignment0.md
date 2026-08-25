@@ -129,10 +129,10 @@ path — it looks for named tools in `build/tools/` first, then in LLVM's `bin/`
 cmake --build build --target check-mlir  # run all tests
 
 # all tests, verbose
-$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests
+llvm-lit -v build/tests
 
 # one test
-$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests/roundtrip.mlir
+llvm-lit -v build/tests/roundtrip.mlir
 ```
 
 To convince yourself the test really checks something, change `arith.addi` to

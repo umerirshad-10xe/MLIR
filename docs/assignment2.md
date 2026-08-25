@@ -245,10 +245,10 @@ appears in the output. `CHECK-LABEL` scopes that check to this one function.
 
 ```bash
 # this test
-$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests/affine_full_unroll.mlir
+llvm-lit -v build/tests/affine_full_unroll.mlir
 
 # all tests
-$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests
+llvm-lit -v build/tests
 
 # all tests, via the build system
 cmake --build build --target check-mlir
@@ -484,7 +484,7 @@ gone*, not *the output is exactly this text*. A test that pinned every line
 would break the moment either technique improved.
 
 ```bash
-$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests/affine_full_unroll.mlir
+llvm-lit -v build/tests/affine_full_unroll.mlir
 ```
 
 ## Dependencies
