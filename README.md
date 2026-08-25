@@ -119,7 +119,7 @@ llvm-lit -v build/tests/math_to_funcs_ctlz.mlir
 | 1 | Running and testing a lowering | [docs/assignment1.md](docs/assignment1.md) | done |
 | 2 | Writing our first pass | [docs/assignment2.md](docs/assignment2.md) | done |
 | 3 | TableGen for passes | [docs/assignment3.md](docs/assignment3.md) | done |
-| 4 | Defining a new dialect | | next |
+| 4 | Defining a new dialect | [docs/assignment4.md](docs/assignment4.md) | step 1 of 3 |
 | 5 | Traits, folders, verifiers, canonicalization | | |
 | 6 | Lowering through our own dialect | | |
 

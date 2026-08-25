@@ -5,6 +5,7 @@ add_llvm_executable(tutorial-opt tutorial-opt.cpp)
 # as we write them.
 target_link_libraries(tutorial-opt
     PRIVATE
+    MLIRPoly10x              # our poly10x dialect
     AffineFullUnroll         # our --affine-full-unroll pass
     MulToAdd                 # our --mul-to-add pass
     MLIROptLib               # MlirOptMain()

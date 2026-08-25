@@ -4,6 +4,7 @@
 #include "mlir/Pass/PassRegistry.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 
+#include "lib/Dialect/Poly10x/Poly10xDialect.h"
 #include "lib/Transform/Affine/Passes.h"
 #include "lib/Transform/Arith/Passes.h"
 
@@ -13,6 +14,10 @@ int main(int argc, char **argv) {
 
     // Register every dialect that ships with MLIR (func, arith, affine, scf, ...).
     mlir::registerAllDialects(registry);
+
+    // Our own dialect. insert<>() adds it to the list of dialects this tool
+    // knows how to parse and print.
+    registry.insert<mlir::tutorial::poly10x::Poly10xDialect>();
 
     // Register every pass that ships with MLIR, so we can use built-in passes
     // such as --convert-math-to-funcs from the command line.
