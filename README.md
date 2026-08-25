@@ -92,13 +92,12 @@ $LIT -v build/tests/ctlz_runtime.mlir
 |---|-------|----------|--------|
 | 0 | Build skeleton and test setup | [docs/assignment0.md](docs/assignment0.md) | done |
 | 1 | Running and testing a lowering | [docs/assignment1.md](docs/assignment1.md) | done |
-| 2 | Writing our first pass | | next |
-| 3 | Rewrite patterns | | |
-| 4 | TableGen for passes | | |
-| 5 | Defining a new dialect | | |
-| 6 | Traits, folders, verifiers, canonicalization | | |
-| 7 | Lowering through our own dialect | | |
+| 2 | Writing our first pass | [docs/assignment2.md](docs/assignment2.md) | step 1 of 4 |
+| 3 | TableGen for passes | | |
+| 4 | Defining a new dialect | | |
+| 5 | Traits, folders, verifiers, canonicalization | | |
+| 6 | Lowering through our own dialect | | |
 
-Assignments 2 and 3 are plain C++. TableGen, MLIR's code generator, arrives in
-assignment 4 as a refactor of code you already understand, and becomes
-unavoidable in assignment 5 where dialects require it.
+Assignment 2 is plain C++, written in four small steps. TableGen, MLIR's code
+generator, arrives in assignment 3 as a refactor of code you already
+understand, and becomes unavoidable in assignment 4 where dialects require it.

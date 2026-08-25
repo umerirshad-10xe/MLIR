@@ -5,6 +5,7 @@ add_llvm_executable(tutorial-opt tutorial-opt.cpp)
 # as we write them.
 target_link_libraries(tutorial-opt
     PRIVATE
+    AffineFullUnroll         # our --affine-full-unroll pass
     MLIROptLib               # MlirOptMain()
     MLIRRegisterAllDialects  # registerAllDialects()
     MLIRRegisterAllPasses    # registerAllPasses()
