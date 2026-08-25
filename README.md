@@ -1,48 +1,104 @@
-# MLIR
-This tutorial is supposed to be done while reading the articles mentioned here: https://github.com/j2kun/mlir-tutorial?tab=readme-ov-file#articles. Each PR in this repo implements some part of those articles. One can look at the original repository and even follow that as most of this is implemented from there. Purpose of this tutorial is to get one familiarized with how to set up a project that uses MLIR and what are general MLIR concepts like Dialects, Operations, and most important of all progressive lowering.
-## Build MLIR
+# MLIR Tutorial — built from scratch with CMake
+
+A step-by-step walk through MLIR, following
+[Jeremy Kun's MLIR series](https://www.jeremykun.com/mlir/).
+
+The tutorial uses **Bazel**. This repository uses **CMake** instead, against an
+LLVM that is already built on your machine. The C++ is the same idea; only the
+build files differ.
+
+Each assignment is written up separately in [`docs/`](docs/).
+
+---
+
+## Prerequisites
+
+A built copy of LLVM with MLIR enabled. This repo was developed against one at
+`~/riscv/riscv-llvm/build`. Check that these exist:
+
 ```bash
-git clone https://github.com/llvm/llvm-project.git
-git checkout 9f688117271e95808342e9609c5cb377604f1278
-
-cd llvm-project
-mkdir build && cd build
-
-cmake -G Ninja ../llvm              \
-    -DLLVM_ENABLE_PROJECTS=mlir     \
-    -DLLVM_BUILD_EXAMPLES=ON        \
-    -DLLVM_ENABLE_ASSERTIONS=ON     \
-    -DCMAKE_BUILD_TYPE=Release      \
-    -DLLVM_ENABLE_RTTI=ON           \
-    -DLLVM_TARGETS_TO_BUILD="host"  \
-    -DCMAKE_C_COMPILER=clang        \
-    -DCMAKE_CXX_COMPILER=clang++    \
-    -DLLVM_ENABLE_LLD=ON            \
-    -DLLVM_CCACHE_BUILD=ON          \
-
-cmake --build .
-```
-> **Note:** Further Instructions to build MLIR can be found [here](https://mlir.llvm.org/getting_started/)
-
-## Build Tutorial
-```bash
-git clone https://github.com/10x-Engineers/MLIR.git
-
-bash _build.sh <path/to/llvm-project/build>
+ls ~/riscv/riscv-llvm/build/bin/mlir-opt
+ls ~/riscv/riscv-llvm/build/lib/cmake/mlir
 ```
 
-## Build `dummy-opt`
-```bash
-cmake --build ./build --target dummy-opt
-```
-> **Note:** The script `_build.sh` already builds `dummy-opt`
+## Building
 
-## Test
 ```bash
-cmake --build ./build --target check-mlir
+./_build.sh ~/riscv/riscv-llvm/build
 ```
 
-## References
-- [MLIR Official Documentation](https://mlir.llvm.org/)
-- [j2kun/mlir-tutorial](https://github.com/j2kun/mlir-tutorial)
-- [vguerra/mlir-tutorial-cmake](https://github.com/vguerra/mlir-tutorial-cmake)
+That configures, compiles, and runs the tests. Pass the path to *your* LLVM
+build directory.
+
+After editing a file you do not need the script again:
+
+```bash
+cmake --build build                      # compile
+cmake --build build --target check-mlir  # compile, then run all tests
+```
+
+## Repository layout
+
+```
+CMakeLists.txt        top-level build file
+_build.sh             one-command configure + build + test
+docs/                 one write-up per assignment
+lib/                  our own passes (added as we go)
+tools/
+  tutorial-opt.cpp    the command-line driver we build
+  CMakeLists.txt
+tests/
+  *.mlir              the tests
+  lit.cfg.py          how the test runner finds and runs tests
+  lit.site.cfg.py.in  template CMake fills in with real paths
+  CMakeLists.txt
+```
+
+## The `tutorial-opt` binary
+
+`tools/tutorial-opt.cpp` is the program you run all the time. It reads an
+`.mlir` file, runs whichever passes you name on the command line, and prints
+the result.
+
+It registers every dialect and every pass that ships with MLIR, so it can do
+everything upstream `mlir-opt` can — plus our own passes as we write them.
+**One binary for the whole tutorial.**
+
+```bash
+./build/tools/tutorial-opt --help          # every available flag
+./build/tools/tutorial-opt input.mlir      # parse and print
+```
+
+## Running tests
+
+Tests are `.mlir` files in `tests/`. Each one carries its own `// RUN:` lines
+describing how to run it.
+
+```bash
+# everything
+cmake --build build --target check-mlir
+
+# everything, with per-test output
+LIT=~/riscv/riscv-llvm/build/bin/llvm-lit
+$LIT -v build/tests
+
+# one test
+$LIT -v build/tests/ctlz_runtime.mlir
+```
+
+## Assignments
+
+| # | Topic | Write-up | Status |
+|---|-------|----------|--------|
+| 0 | Build skeleton and test setup | [docs/assignment0.md](docs/assignment0.md) | done |
+| 1 | Running and testing a lowering | [docs/assignment1.md](docs/assignment1.md) | done |
+| 2 | Writing our first pass | | next |
+| 3 | Rewrite patterns | | |
+| 4 | TableGen for passes | | |
+| 5 | Defining a new dialect | | |
+| 6 | Traits, folders, verifiers, canonicalization | | |
+| 7 | Lowering through our own dialect | | |
+
+Assignments 2 and 3 are plain C++. TableGen, MLIR's code generator, arrives in
+assignment 4 as a refactor of code you already understand, and becomes
+unavoidable in assignment 5 where dialects require it.

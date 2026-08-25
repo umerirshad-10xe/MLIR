@@ -1,0 +1,23 @@
+#include "mlir/IR/DialectRegistry.h"
+#include "mlir/InitAllDialects.h"
+#include "mlir/InitAllPasses.h"
+#include "mlir/Tools/mlir-opt/MlirOptMain.h"
+
+int main(int argc, char **argv) {
+    // A registry is the list of dialects this tool knows how to parse.
+    mlir::DialectRegistry registry;
+
+    // Register every dialect that ships with MLIR (func, arith, affine, scf, ...).
+    mlir::registerAllDialects(registry);
+
+    // Register every pass that ships with MLIR, so we can use built-in passes
+    // such as --convert-math-to-funcs from the command line.
+    mlir::registerAllPasses();
+
+    // Our own passes will be registered here as we write them.
+
+    // MlirOptMain does the rest: parse the command line, read the input file,
+    // run the requested passes, and print the result.
+    return mlir::asMainReturnCode(
+        mlir::MlirOptMain(argc, argv, "Tutorial Pass Driver", registry));
+}

@@ -1,58 +1,42 @@
 # -*- Python -*-
+#
+# Configuration for the "lit" test runner. lit finds every .mlir file in this
+# directory, reads the "// RUN:" lines inside it, and runs them as shell
+# commands. A test passes if every RUN command exits successfully.
 
 import os
-import platform
-import re
-import subprocess
-import tempfile
 
 import lit.formats
-import lit.util
-
 from lit.llvm import llvm_config
-from lit.llvm.subst import ToolSubst
-from lit.llvm.subst import FindTool
 
-# Configuration file for the 'lit' test runner.
-
-# name: The name of this test suite.
+# Name shown in the test output.
 config.name = "MLIR_TUTORIAL"
 
+# ShTest = the "// RUN:" line format.
 config.test_format = lit.formats.ShTest(not llvm_config.use_lit_shell)
 
-# suffixes: A list of file extensions to treat as test files.
+# Only .mlir files are treated as tests.
 config.suffixes = [".mlir"]
 
-# test_source_root: The root path where tests are located.
+# Where the test files live, and where lit may write scratch files (%t).
 config.test_source_root = os.path.dirname(__file__)
-
-# test_exec_root: The root path where tests should be run.
 config.test_exec_root = os.path.join(config.project_binary_dir, "tests")
 
-config.substitutions.append(("%PATH%", config.environment["PATH"]))
-config.substitutions.append(("%shlibext", config.llvm_shlib_ext))
-
-llvm_config.with_system_environment(["HOME", "INCLUDE", "LIB", "TMP", "TEMP"])
-
+# Provides the standard substitutions such as %s (this file) and %t (a temp file).
 llvm_config.use_default_substitutions()
 
-# excludes: A list of directories to exclude from the testsuite. The 'Inputs'
-# subdirectories contain auxiliary inputs for various tests in their parent
-# directories.
-config.excludes = ["Inputs", "Examples", "CMakeLists.txt", "README.txt", "LICENSE.txt"]
+# Files in tests/ that are not tests.
+config.excludes = ["CMakeLists.txt", "lit.cfg.py", "lit.site.cfg.py.in"]
 
-# test_exec_root: The root path where tests should be run.
-config.test_exec_root = os.path.join(config.project_binary_dir, "test")
-config.project_tools_dir = os.path.join(config.project_binary_dir, "tools")
-
-# Tweak the PATH to include the tools dir.
-llvm_config.with_environment("PATH", config.llvm_tools_dir, append_path=True)
-
-tool_dirs = [config.project_tools_dir, config.llvm_tools_dir]
+# Let the RUN lines call these tools by bare name. lit looks for each one in
+# our own build/tools directory first, then in LLVM's bin directory.
+tool_dirs = [
+    os.path.join(config.project_binary_dir, "tools"),
+    config.llvm_tools_dir,
+]
 tools = [
+    "tutorial-opt",
     "mlir-opt",
     "mlir-runner",
-    "dummy-opt"
 ]
-
 llvm_config.add_tool_substitutions(tools, tool_dirs)

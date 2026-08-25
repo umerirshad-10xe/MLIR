@@ -1,29 +1,31 @@
 #!/bin/sh
+#
+# Usage:  ./_build.sh /path/to/llvm-project/build
+#
+# The argument is the directory where LLVM and MLIR were already built.
 
-mkdir -p build
-
-pushd build
+set -e
 
 LLVM_BUILD_DIR=$1
 
-cmake -G Ninja .. \
+if [ -z "$LLVM_BUILD_DIR" ]; then
+    echo "usage: $0 /path/to/llvm-project/build"
+    exit 1
+fi
+
+# Configure: -S is the source directory, -B is the build directory.
+cmake -G Ninja -S . -B build \
     -DLLVM_DIR="$LLVM_BUILD_DIR/lib/cmake/llvm" \
     -DMLIR_DIR="$LLVM_BUILD_DIR/lib/cmake/mlir" \
-    -DCMAKE_BUILD_TYPE=Debug                    \
-    -DCMAKE_C_COMPILER_LAUNCHER=ccache          \
+    -DCMAKE_BUILD_TYPE=Debug \
+    -DCMAKE_C_COMPILER_LAUNCHER=ccache \
     -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
-popd
+# Compile everything.
+cmake --build build
 
-cmake --build ./build --target MLIRAffineFullUnrollPasses
+# Run the tests.
+cmake --build build --target check-mlir
 
-# This is required when we have TableGen built dialects
-cmake --build ./build --target mlir-headers
-
-cmake --build ./build --target mlir-doc
-cmake --build ./build --target dummy-opt
-cmake --build ./build --target check-mlir
-
-
-ln -fs ./build/compile_commands.json
-ln -fs ./build/tablegen_compile_commands.yml
+# Let clangd find our compile flags.
+ln -fs build/compile_commands.json
