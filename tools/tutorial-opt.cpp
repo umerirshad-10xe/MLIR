@@ -19,6 +19,7 @@ int main(int argc, char **argv) {
 
     // Our own passes. Each one adds its own command-line flag.
     mlir::PassRegistration<mlir::tutorial::AffineFullUnrollPass>();
+    mlir::PassRegistration<mlir::tutorial::AffineFullUnrollPassAsPatternRewrite>();
 
     // MlirOptMain does the rest: parse the command line, read the input file,
     // run the requested passes, and print the result.

@@ -6,4 +6,5 @@ target_link_libraries(AffineFullUnroll
     MLIRAffineUtils    # loopUnrollFull()
     MLIRFuncDialect    # func.func, the operation this pass runs on
     MLIRPass           # PassWrapper
+    MLIRTransformUtils # applyPatternsGreedily(), the rewrite engine
 )

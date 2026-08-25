@@ -67,7 +67,7 @@ both would fail.
 Stops after one pass and inspects the output. Run it by hand:
 
 ```bash
-mlir-opt tests/math_to_funcs_ctlz.mlir \
+$LLVM_BUILD_DIR/bin/mlir-opt tests/math_to_funcs_ctlz.mlir \
   --pass-pipeline="builtin.module(convert-math-to-funcs{convert-ctlz})"
 ```
 
@@ -154,11 +154,9 @@ per function; the rest run once on the whole module.
 ## JIT running it yourself
 
 ```bash
-LLVM_BIN=~/riscv/riscv-llvm/build/bin
-
-$LLVM_BIN/mlir-opt tests/math_to_funcs_ctlz.mlir \
+$LLVM_BUILD_DIR/bin/mlir-opt tests/math_to_funcs_ctlz.mlir \
   --pass-pipeline="builtin.module(convert-math-to-funcs{convert-ctlz},func.func(convert-scf-to-cf,convert-arith-to-llvm),convert-func-to-llvm,convert-cf-to-llvm,reconcile-unrealized-casts)" \
-| $LLVM_BIN/mlir-runner -e test_7i32_to_29 -entry-point-result=i32
+| $LLVM_BUILD_DIR/bin/mlir-runner -e test_7i32_to_29 -entry-point-result=i32
 ```
 
 Prints `29`.
@@ -196,9 +194,9 @@ instead asserts the thing that really matters: that the value defined by
 To see exactly which input line each check matched:
 
 ```bash
-$LLVM_BIN/mlir-opt tests/math_to_funcs_ctlz.mlir \
+$LLVM_BUILD_DIR/bin/mlir-opt tests/math_to_funcs_ctlz.mlir \
   --pass-pipeline="builtin.module(convert-math-to-funcs{convert-ctlz})" \
-| $LLVM_BIN/FileCheck tests/math_to_funcs_ctlz.mlir \
+| $LLVM_BUILD_DIR/bin/FileCheck tests/math_to_funcs_ctlz.mlir \
   --check-prefix=CHECK_IR -vv --dump-input=always
 ```
 
@@ -207,9 +205,11 @@ $LLVM_BIN/mlir-opt tests/math_to_funcs_ctlz.mlir \
 ```bash
 cmake --build build --target check-mlir            # all tests
 
-LIT=~/riscv/riscv-llvm/build/bin/llvm-lit
-$LIT -v build/tests                                # all tests, verbose
-$LIT -v build/tests/math_to_funcs_ctlz.mlir        # this test only
+# all tests, verbose
+$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests
+
+# this test only
+$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests/math_to_funcs_ctlz.mlir
 ```
 
 ## Dependencies
@@ -231,7 +231,7 @@ Two files make them available:
 `mlir-runner` also needs LLVM built with `MLIR_ENABLE_EXECUTION_ENGINE=ON`:
 
 ```bash
-grep MLIR_ENABLE_EXECUTION_ENGINE ~/riscv/riscv-llvm/build/CMakeCache.txt
+grep MLIR_ENABLE_EXECUTION_ENGINE $LLVM_BUILD_DIR/CMakeCache.txt
 ```
 
 > This assignment's RUN lines call upstream `mlir-opt` because the passes are

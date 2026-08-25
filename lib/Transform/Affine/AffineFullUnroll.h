@@ -30,6 +30,24 @@ class AffineFullUnrollPass
     void runOnOperation() override;
 };
 
+// Exactly the same transformation, written a different way: instead of
+// searching the function ourselves, we describe a rewrite rule and let MLIR's
+// rewrite engine find the loops for us.
+class AffineFullUnrollPassAsPatternRewrite
+    : public PassWrapper<AffineFullUnrollPassAsPatternRewrite,
+                         OperationPass<mlir::func::FuncOp>> {
+  public:
+    StringRef getArgument() const final {
+        return "affine-full-unroll-rewrite";
+    }
+
+    StringRef getDescription() const final {
+        return "Fully unroll all affine loops, using rewrite patterns";
+    }
+
+    void runOnOperation() override;
+};
+
 } // namespace tutorial
 } // namespace mlir
 

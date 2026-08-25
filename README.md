@@ -13,18 +13,38 @@ Each assignment is written up separately in [`docs/`](docs/).
 
 ## Prerequisites
 
-A built copy of LLVM with MLIR enabled. This repo was developed against one at
-`~/riscv/riscv-llvm/build`. Check that these exist:
+A built copy of LLVM with MLIR enabled.
+
+**Set this once per shell.** Every command in this repository's documentation
+refers to your LLVM build through it, so nobody has to guess where yours lives:
 
 ```bash
-ls ~/riscv/riscv-llvm/build/bin/mlir-opt
-ls ~/riscv/riscv-llvm/build/lib/cmake/mlir
+export LLVM_BUILD_DIR=/path/to/your/llvm-project/build
 ```
+
+Check that it points somewhere real:
+
+```bash
+ls $LLVM_BUILD_DIR/bin/mlir-opt
+ls $LLVM_BUILD_DIR/lib/cmake/mlir
+```
+
+### How paths are written in these docs
+
+| Kind of program | Written as | Example |
+|-----------------|-----------|---------|
+| Built by this project | path relative to the repository root | `./build/tools/tutorial-opt` |
+| Comes from LLVM | `$LLVM_BUILD_DIR/bin/...` | `$LLVM_BUILD_DIR/bin/llvm-lit` |
+
+Inside a test's `// RUN:` lines, tools are written as bare names
+(`tutorial-opt`, `mlir-opt`, `FileCheck`). The test runner resolves those
+itself — see `tests/lit.cfg.py` — so tests never contain a machine-specific
+path.
 
 ## Building
 
 ```bash
-./_build.sh ~/riscv/riscv-llvm/build
+./_build.sh $LLVM_BUILD_DIR
 ```
 
 That configures, compiles, and runs the tests. Pass the path to *your* LLVM
@@ -79,11 +99,10 @@ describing how to run it.
 cmake --build build --target check-mlir
 
 # everything, with per-test output
-LIT=~/riscv/riscv-llvm/build/bin/llvm-lit
-$LIT -v build/tests
+$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests
 
 # one test
-$LIT -v build/tests/ctlz_runtime.mlir
+$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests/ctlz_runtime.mlir
 ```
 
 ## Assignments
@@ -92,7 +111,7 @@ $LIT -v build/tests/ctlz_runtime.mlir
 |---|-------|----------|--------|
 | 0 | Build skeleton and test setup | [docs/assignment0.md](docs/assignment0.md) | done |
 | 1 | Running and testing a lowering | [docs/assignment1.md](docs/assignment1.md) | done |
-| 2 | Writing our first pass | [docs/assignment2.md](docs/assignment2.md) | step 1 of 4 |
+| 2 | Writing our first pass | [docs/assignment2.md](docs/assignment2.md) | step 2 of 4 |
 | 3 | TableGen for passes | | |
 | 4 | Defining a new dialect | | |
 | 5 | Traits, folders, verifiers, canonicalization | | |

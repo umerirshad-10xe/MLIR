@@ -121,16 +121,18 @@ path — it looks for named tools in `build/tools/` first, then in LLVM's `bin/`
 ## Commands
 
 ```bash
-./_build.sh ~/riscv/riscv-llvm/build     # first build
+./_build.sh $LLVM_BUILD_DIR     # first build
 
 ./build/tools/tutorial-opt tests/roundtrip.mlir
 ./build/tools/tutorial-opt --help
 
 cmake --build build --target check-mlir  # run all tests
 
-LIT=~/riscv/riscv-llvm/build/bin/llvm-lit
-$LIT -v build/tests                      # all tests, verbose
-$LIT -v build/tests/roundtrip.mlir       # one test
+# all tests, verbose
+$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests
+
+# one test
+$LLVM_BUILD_DIR/bin/llvm-lit -v build/tests/roundtrip.mlir
 ```
 
 To convince yourself the test really checks something, change `arith.addi` to
@@ -140,7 +142,7 @@ To convince yourself the test really checks something, change `arith.addi` to
 
 ```
 tutorial-opt  ──links──>  MLIROptLib, MLIRRegisterAllDialects, MLIRRegisterAllPasses
-                          (all prebuilt, from ~/riscv/riscv-llvm/build)
+                          (all prebuilt, from $LLVM_BUILD_DIR)
 
 check-mlir    ──needs──>  tutorial-opt      (built here)
                           FileCheck         (from LLVM)
